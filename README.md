@@ -1,14 +1,17 @@
 # ESP32 CCN-Lite
 
-ESP32-WROOM-32E（DevKitC）でCCN-Liteを動かし、将来のICSNとの比較評価に使うためのプロジェクトです。現在のファームウェアは、起動時にボード1台でNDN-TLVのInterestとDataを生成し、Content Store（CS）からDataを取り出せることを確認します。
+ESP32-WROOM-32E（DevKitC）でCCN-Liteを動かし、将来のICSNとの比較評価に使うためのプロジェクトです。単体テスト用の `esp32dev` と、ESP-NOWを使う `consumer`・`producer` の3つのPlatformIO環境があります。
+
+別のPCで研究を再開する場合は [引き継ぎ](docs/handover.md) を参照してください。
 
 ## 環境構築
 
 1. Gitと、VS CodeのPlatformIO IDE拡張またはPlatformIO Coreをインストールします。
-2. リポジトリのルートでCCN-Liteのサブモジュールを取得します。
+2. GitHubからサブモジュール込みでクローンし、そのフォルダをVS Codeで開きます。既存のチェックアウトでは `git submodule update --init --recursive` を実行します。
 
    ```sh
-   git submodule update --init --recursive
+   git clone --recurse-submodules https://github.com/G-Sho/ESP32-CCNLite.git
+   cd ESP32-CCNLite
    git submodule status
    ```
 
@@ -43,6 +46,58 @@ VS Codeでは、PlatformIOの **Project Tasks → esp32dev** から **Build**、
 
 `[PASS] CS hit` は、CCN-Liteのローカル受信コールバックに届いたDataの長さと内容が登録時の値に一致したことを示します。`[FAIL]` が出た場合は、続くメッセージで失敗した処理を確認できます。
 
-PlatformIOでのビルドとESP32-WROOM-32E実機での `[PASS] CS hit` を確認済みです。現在のデモはローカルfaceを使用します。ESP-NOW通信と複数ノードでの転送検証は今後の段階です。
+単体版はESP32-WROOM-32E実機で `[PASS] CS hit` を確認済みです。動作確認時の単体版は、ビルド設定の余分な行を修正したコミット `9d3f1c2` から取得できます。
 
-移植の詳細とバージョンの記録は [docs/porting.md](docs/porting.md) を参照してください。
+## ESP-NOWで2台を接続
+
+1. ESP32を2台USB接続します。ボードを1台ずつ挿して `pio device list` を実行し、どちらのポートかを控えます。以下はConsumerが `COM3`、Producerが `COM4` の例です。
+2. 各環境を書き込んで115200 bpsのモニタを開き、**EN** を押します。`[MAC] STA xx:xx:xx:xx:xx:xx` に各ボードのMACが表示されます。初回はMAC未設定のため `[CONFIG]` が表示され、無線通信の開始前に止まります。
+
+   ```sh
+   pio run -e consumer -t upload --upload-port COM3
+   pio device monitor -e consumer --port COM3
+   ```
+
+   モニタを閉じてから、Producer側も書き込みます。
+
+   ```sh
+   pio run -e producer -t upload --upload-port COM4
+   pio device monitor -e producer --port COM4
+   ```
+
+3. `include/espnow_config.local.h` を作り、下記の例のゼロを実機のSTA MACに置き換えます。このファイルはGitの管理対象外です。Consumer環境は `producer_mac`、Producer環境は `consumer_mac` を宛先として使います。両方のファームウェアで同じ `channel` を使用します。公開される既定値は [include/espnow_config.h](include/espnow_config.h) にあります。
+
+   ```cpp
+   #pragma once
+   namespace espnow_config {
+   constexpr char consumer_mac[] = "00:00:00:00:00:00";
+   constexpr char producer_mac[] = "00:00:00:00:00:00";
+   constexpr unsigned channel = 1;
+   }
+   ```
+4. モニタを閉じ、同じコマンドで両ボードに再書き込みします。Producer側のモニタで `[CS] registered /esp32/demo` を確認します。Consumer側のモニタで `[Ready]` が表示されたら、半角の **i** を1回入力します。連続して試す場合は、前の結果が出てから次の **i** を入力します。
+
+### ESP-NOWの成功判定
+
+Consumer側の想定ログです。送信結果と受信の表示順は、コールバックの到着順によって前後します。
+
+```text
+[TX request] Interest bytes=27 status=ESP_OK
+[Interest] /esp32/demo bytes=27
+[PIT] Interest 0 -> 1
+[TX result] Interest bytes=27 link=success
+[RX] Data bytes=44 status=dispatched
+[PIT] Data 1 -> 0
+[PASS] Data payload verified, bytes=16 rtt_us=<測定値>
+```
+
+Producer側では `[RX] Interest bytes=27 status=dispatched`、`[TX request] Data bytes=44 status=ESP_OK`、`[TX result] Data bytes=44 link=success` が目印です。`[PASS]` はConsumerが期待する16バイトのDataを取得し、PITが1件から0件になったことを示します。Producerを停止して **i** を入力すると、再送と `[PIT] expiry 1 -> 0`、`[FAIL] Interest timed out` を確認できます。
+
+ConsumerとProducerの書き込みおよび2台間のESP-NOW通信は実機未検証です。
+
+## 調査資料
+
+- [引き継ぎと次の作業](docs/handover.md)
+- [移植構成・依存関係](docs/porting.md)と[ESP-NOWの実装](docs/espnow.md)
+- [独自ICSNとの実装比較](docs/icsn-comparison.md)と[比較実験計画](docs/evaluation-plan.md)
+- [メモリ使用量の分析・同一予算での容量試算](docs/memory-analysis.md)

@@ -47,6 +47,11 @@ ccnl_env.Append(
     ],
 )
 
+network_enabled = env.subst("$PIOENV") in ("consumer", "producer")
+if network_enabled:
+    ccnl_env.Append(CPPDEFINES=["USE_LINKLAYER"])
+    ccnl_env.Append(CFLAGS=["-include", "ccnl_linklayer.h"])
+
 upstream_build_dir = "$BUILD_DIR/ccn-lite"
 upstream_sources = ccnl_env.CollectBuildFiles(
     upstream_build_dir,
@@ -72,5 +77,10 @@ upstream_library = ccnl_env.BuildLibrary(
 adapter_library = ccnl_env.BuildLibrary(
     "$BUILD_DIR/ccnl-esp32",
     str(project_dir / "src" / "ccnl"),
+    src_filter=[
+        "+<clock.c>",
+        "+<demo_packets.c>",
+        "+<espnow_relay.c>" if network_enabled else "+<demo.c>",
+    ],
 )
 env.Prepend(LIBS=[adapter_library, upstream_library])

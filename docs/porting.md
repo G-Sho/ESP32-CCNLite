@@ -10,7 +10,7 @@
 | `compat/include/net/ethernet.h` | 上流のEthernetヘッダ参照をESP-IDFのlwIPヘッダに接続 |
 | `include/ccnl_esp32.h` | Arduino C++から呼び出すC APIとデモ結果 |
 | `src/ccnl/clock.c` | ESP32の単調時計をCCN-Liteへ提供 |
-| `src/ccnl/demo.c` | ローカルリレーの起動、Data登録、Interest投入、取得内容の照合とリソース解放 |
+| `src/ccnl/demo.c`・`demo_packets.c` | ローカルリレーの起動、Data登録、Interest投入、取得内容の照合とリソース解放。Interest/Dataの生成は2台版でも共用 |
 | `src/main.cpp` | Arduinoのエントリーポイントとシリアル出力 |
 
 ## 起動時の処理
@@ -20,14 +20,14 @@
 3. `ccnl_mkSimpleInterest()` で同名のInterestを生成し、`ccnl_core_RX()` に `ifndx = -1`、送信元アドレスなしで投入します。上流ディスパッチャがInterestを解析し、転送処理がCSを照合します。
 4. CSヒット時に `ccnl_app_RX()` が呼ばれます。コールバックで必要なバイト列をコピーし、デモ側が長さと内容を照合します。終了時は `ccnl_core_cleanup()` と各オブジェクトの解放APIで後片付けします。
 
-この経路は、FIB・PIT・CS・転送処理のうち、ローカルfaceからのInterest解析とCSヒットを動作確認の対象にします。FIBによるピア間の転送とPITによる要求集約は、無線アダプタを追加した段階で検証します。
+この経路は、ローカルfaceからのInterest解析とCSヒットを動作確認の対象にします。ESP-NOW版のFIB、PIT、I/O接続は [espnow.md](espnow.md) に記載します。
 
 ## ビルドと互換処理
 
 上流の `ccnl-core/src/*.c`、`ccnl-fwd/src/*.c`、`ccnl-pkt-builder.c`、`ccnl-pkt-switch.c`、`ccnl-pkt-ndntlv.c` をCとしてコンパイルします。機能フラグは `USE_SUITE_NDNTLV`、`NEEDS_PACKET_CRAFTING`、`NEEDS_PREFIX_MATCHING`、`CCNL_APP_RX` です。上流とCアダプタの間でフラグを共有し、Arduinoアプリからは公開C APIを呼びます。
 
 - **時計**　`CCNL_UNIX` で上流の `current_time()` と `timeval` のタイマ処理を有効にします。上流とアダプタに限って `gettimeofday()` の参照を `ccnl_esp32_gettimeofday()` に置き換え、`esp_timer_get_time()` を使います。返り値の秒に1を加えるのは、上流が値の0を初期化判定に使うためです。UNIX版のリレーやソケットI/Oループはビルドに含めません。
-- **ネットワークヘッダ**　`ccnl-sockunion.h` はローカルfaceのみの構成でも `<net/ethernet.h>` を読み込みます。このSDKでは同名ヘッダが提供されないため、互換ヘッダから `<lwip/prot/ethernet.h>` を参照します。MACアドレスのfaceへの対応付けはESP-NOW追加時に扱います。
+- **ネットワークヘッダ**　`ccnl-sockunion.h` はローカルfaceのみの構成でも `<net/ethernet.h>` を読み込みます。このSDKでは同名ヘッダが提供されないため、互換ヘッダから `<lwip/prot/ethernet.h>` を参照します。ESP-NOW版で使う `sockaddr_ll` 相当の型は `compat/include/ccnl_linklayer.h` にあります。
 - **CCN-Lite本体の変更箇所**　サブモジュール内のファイルは編集しません。ビルド時のみ、`src/ccnl-core/src/ccnl-prefix.c` のビルド用コピーを `.pio/build/esp32dev/ccn-lite-port/` に生成し、未使用の `<openssl/sha.h>` とその直前直後の条件行を取り除きます。初回ビルドはこのヘッダがSDKにないため失敗しました。元の記述が移植スクリプトの想定と異なる場合はビルドを停止し、上流更新時に差分を見直せるようにしています。
 
 ## 再現用のバージョン
