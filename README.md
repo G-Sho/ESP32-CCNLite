@@ -1,5 +1,7 @@
 # ESP32 CCN-Lite
 
+研究再開時は [引き継ぎと5環境のビルド手順](docs/handover.md) を参照してください。CCN-Liteと提案ICSNの実装方式・機能を比較し、メモリ、処理時間、消費電力、通信性能を評価します。[最適化版の実機CSV](docs/results/memory_opt-2026-12-12.csv) を収録しています。現行版のCSVは未取得です。
+
 ESP32-WROOM-32E（DevKitC）でCCN-Liteを動かし、将来のICSNとの比較評価に使うためのプロジェクトです。単体テスト用の `esp32dev` と、ESP-NOWを使う `consumer`・`producer` の3つのPlatformIO環境があります。
 
 別のPCで研究を再開する場合は [引き継ぎ](docs/handover.md) を参照してください。
@@ -93,7 +95,9 @@ Consumer側の想定ログです。送信結果と受信の表示順は、コー
 
 Producer側では `[RX] Interest bytes=27 status=dispatched`、`[TX request] Data bytes=44 status=ESP_OK`、`[TX result] Data bytes=44 link=success` が目印です。`[PASS]` はConsumerが期待する16バイトのDataを取得し、PITが1件から0件になったことを示します。Producerを停止して **i** を入力すると、再送と `[PIT] expiry 1 -> 0`、`[FAIL] Interest timed out` を確認できます。
 
-ConsumerとProducerの書き込みおよび2台間のESP-NOW通信は実機未検証です。
+過去に2台間の通信成功を確認しています。現行版での再現、連続試行、PIT満了は未確認です。[引き継ぎ](docs/handover.md) を参照してください。
+
+無線を使わない [メモリ評価の実行手順とCSVの読み方](docs/memory-run.md) は、専用環境 `memory` と `memory_opt` を対象とします。
 
 ## 調査資料
 

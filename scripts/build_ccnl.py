@@ -48,6 +48,9 @@ ccnl_env.Append(
 )
 
 network_enabled = env.subst("$PIOENV") in ("consumer", "producer")
+memory_enabled = env.subst("$PIOENV") in ("memory", "memory_opt")
+if env.subst("$PIOENV") == "memory_opt":
+    ccnl_env.Append(CFLAGS=["-include", "memory_limits.h"])
 if network_enabled:
     ccnl_env.Append(CPPDEFINES=["USE_LINKLAYER"])
     ccnl_env.Append(CFLAGS=["-include", "ccnl_linklayer.h"])
@@ -80,7 +83,9 @@ adapter_library = ccnl_env.BuildLibrary(
     src_filter=[
         "+<clock.c>",
         "+<demo_packets.c>",
-        "+<espnow_relay.c>" if network_enabled else "+<demo.c>",
+        "+<memory.c>" if memory_enabled else (
+            "+<espnow_relay.c>" if network_enabled else "+<demo.c>"
+        ),
     ],
 )
 env.Prepend(LIBS=[adapter_library, upstream_library])

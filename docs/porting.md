@@ -1,5 +1,9 @@
 # ソフトウェア構成とESP32への移植
 
+## 計測専用環境
+
+`scripts/build_ccnl.py` は `memory` と `memory_opt` で共通の `src/ccnl/memory.c` を組み込む。上流の `ccnl-core/include/ccnl-defs.h` が4定数を直接定義するため、縮小版だけは `include/memory_limits.h` を全CCN-Lite C翻訳単位とアダプタに強制インクルードする。既定値の読み込み後、構造体宣言より前に4定数を統一して置き換える。上流ファイルとそのコピーへの追加変更はない。[制限と実行手順](memory-run.md)
+
 ## ディレクトリ構成
 
 | 場所 | 役割 |

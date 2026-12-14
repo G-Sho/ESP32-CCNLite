@@ -1,5 +1,8 @@
 # 開発方針
 
+- 研究の目的はCCN-Liteと提案ICSNの比較。NWSでは実装方式・機能と予備評価、NSでは実機のメモリ・処理時間・消費電力・通信性能を扱う。
+- 計測版は通信デモから分離し、共通の計測処理を保つ。ファームウェア変更時は通常3環境に加え `pio run -e memory -e memory_opt` を確認する。共有する実機ログからMACやPC固有情報を除く。
+
 - ESP32-WROOM-32E（DevKitC）を対象とし、PlatformIO、Arduino Framework、C/C++を使用する。RIOT OSは参照資料として扱う。
 - CCN-Liteは `third_party/ccn-lite` のGitサブモジュールで管理する。コミットを固定し、更新時にはSHA、理由、ビルド結果を記録する。
 - FIB、PIT、CS、Interest/Dataの生成・解析と転送にはCCN-Liteの既存実装を使う。ESP32固有の時刻・通信・ログはアダプタに置く。
